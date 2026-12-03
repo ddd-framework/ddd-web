@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `ddd-web link-skills` (and the Composer twin `ddd-link-skills` of `mgamadeus/ddd`) linked a skill from a nested,
+  older copy of a package (a second npm or Composer root below the repository) because the copies were ordered by
+  path. The copy whose install folder lies closest to the repository root (the app's own install) now wins, at the
+  same depth the higher version; the skipped copy is printed as a `copy` note (not a problem, `--check` passes).
+
 ## 0.19.2
 
 ### Fixed

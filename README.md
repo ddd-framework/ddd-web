@@ -283,7 +283,9 @@ postinstall never fight; either one alone links everything.
    lies at most three levels below the root (`vendor/`, `app/vendor/`, `apps/admin/node_modules/`); other `vendor/`,
    `node_modules/` and dot folders are not searched, symlinked folders are not followed. A skill is a folder with a
    `SKILL.md`. Order: skill path, byte order. The same name from two packages is a clash: the first is kept and the
-   clash reported. The same package installed twice (two Composer roots) is not a clash.
+   clash reported. The same package installed twice (two Composer or npm roots) is not a clash: the copy whose install folder lies closest
+   to the root (the app's own install) is linked, at the same depth the higher version; the skipped copy is reported as a
+   note (`copy`), not a problem.
 3. **Primary folder** `<root>/.claude/skills`, created when missing. When `.claude` or `.claude/skills` is a symlink
    (for example to `.codex`), the links go into its real location, once.
 4. **Mirrors** `<root>/.agents/skills` and `<root>/.codex/skills` (Codex): the layout is detected, never changed. A

@@ -185,6 +185,28 @@ describe('vendor skill links', () => {
     expect(run(root, { check: true }).exitCode).toBe(1);
   });
 
+  it("prefers the app's own install over a nested older copy of the same package", () => {
+    const root = createNestedAppFixture();
+    createSkill(`${root}/packages/drive-server/vendor/mgamadeus/ddd`, 'ddd-entity-specialist');
+    fs.mkdirSync(`${root}/packages/drive-server/vendor/composer`, { recursive: true });
+    fs.writeFileSync(`${root}/packages/drive-server/vendor/composer/installed.json`, JSON.stringify({ packages: [{ name: 'mgamadeus/ddd', version: '3.30.0' }] }));
+    const report = run(root);
+    expect(report.exitCode).toBe(0);
+    expect(fs.readlinkSync(`${root}/.claude/skills/ddd-entity-specialist`)).toBe('../../app/vendor/mgamadeus/ddd/.claude/skills/ddd-entity-specialist');
+    expect(report.lines.some((line) => line.includes('the copy 3.30.0'))).toBe(true);
+    expect(report.problems).toEqual([]);
+    expect(run(root, { check: true }).exitCode).toBe(0);
+  });
+
+  it('of two copies at the same depth the higher version wins', () => {
+    const root = createNestedAppFixture();
+    createSkill(`${root}/beta/vendor/mgamadeus/ddd`, 'ddd-entity-specialist');
+    fs.mkdirSync(`${root}/beta/vendor/composer`, { recursive: true });
+    fs.writeFileSync(`${root}/beta/vendor/composer/installed.json`, JSON.stringify({ packages: [{ name: 'mgamadeus/ddd', version: '3.40.0' }] }));
+    run(root);
+    expect(fs.readlinkSync(`${root}/.claude/skills/ddd-entity-specialist`)).toBe('../../beta/vendor/mgamadeus/ddd/.claude/skills/ddd-entity-specialist');
+  });
+
   it('(f) an edited vendor skill is caught by --check', () => {
     const root = createNestedAppFixture();
     run(root);

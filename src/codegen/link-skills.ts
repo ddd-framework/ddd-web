@@ -213,6 +213,7 @@ class SkillLinker {
       }
     }
     for (const warning of plan.warnings) this.warn(warning);
+    for (const note of plan.notes) this.info(note);
     const skillCount = plan.managedSkillNames.length;
     const packageCount = plan.packageNames.length;
     const changeCount = plan.operations.length;
@@ -240,6 +241,7 @@ class SkillLinker {
     nothingToDo: boolean;
     operations: Operation[];
     warnings: string[];
+    notes: string[];
     managedSkillNames: string[];
     packageNames: string[];
   } {
@@ -252,7 +254,7 @@ class SkillLinker {
     const primary = this.resolvePrimaryDirectory();
     const primaryExists = isDirectory(primaryLogical);
     if (!primaryExists && winners.size === 0) {
-      return { nothingToDo: true, operations: [], warnings: [], managedSkillNames: [], packageNames: [] };
+      return { nothingToDo: true, operations: [], warnings: [], notes: [], managedSkillNames: [], packageNames: [] };
     }
     const previousManifestPath = `${primary}/${SKILLS_MANIFEST_FILE_NAME}`;
     let previousEntries = readManifestEntries(previousManifestPath);
@@ -441,14 +443,15 @@ class SkillLinker {
 
     const packageNames = new Set<string>();
     for (const entry of managed.values()) if (typeof entry.package === 'string') packageNames.add(entry.package);
-    return { nothingToDo: false, operations, warnings, managedSkillNames: managedNames, packageNames: [...packageNames] };
+    return { nothingToDo: false, operations, warnings, notes: discovery.notes, managedSkillNames: managedNames, packageNames: [...packageNames] };
   }
 
   /**
    * Skills of all DDD packages below the root in deterministic order (skill path, byte order). The first package
-   * shipping a name wins; another package with the same name is a clash; the same package installed twice is not.
+   * shipping a name wins; another package with the same name is a clash; the same package installed twice is not: the
+   * copy closest to the root wins, then the higher version ({@link isPreferredCopyOverOther}); the skipped copy is a note.
    */
-  protected discoverSkills(): { winners: Map<string, SkillCandidate>; warnings: string[] } {
+  protected discoverSkills(): { winners: Map<string, SkillCandidate>; warnings: string[]; notes: string[] } {
     const candidates: SkillCandidate[] = [];
     const packages = this.options.sourceDir ? [this.legacySourcePackage(this.options.sourceDir)] : this.findPackages(this.root, 0);
     for (const pkg of packages) {
@@ -462,11 +465,20 @@ class SkillLinker {
     candidates.sort((first, second) => compareBytes(first.directory, second.directory));
     const winners = new Map<string, SkillCandidate>();
     const warnings: string[] = [];
+    const notes: string[] = [];
     for (const candidate of candidates) {
       const winner = winners.get(candidate.name);
       if (!winner) {
         winners.set(candidate.name, candidate);
-      } else if (winner.package !== candidate.package) {
+      } else if (winner.package === candidate.package) {
+        const preferred = this.isPreferredCopyOverOther(candidate, winner) ? candidate : winner;
+        const skipped = preferred === candidate ? winner : candidate;
+        winners.set(candidate.name, preferred);
+        notes.push(
+          `${label('copy')}${candidate.name}: ${candidate.package} ${preferred.version ?? '?'} (${relativePath(this.root, preferred.directory)}) linked; ` +
+            `the copy ${skipped.version ?? '?'} (${relativePath(this.root, skipped.directory)}) skipped`,
+        );
+      } else {
         warnings.push(
           `${label('clash')}${candidate.name}: shipped by ${winner.package} (${relativePath(this.root, winner.directory)}) and ` +
             `${candidate.package} (${relativePath(this.root, candidate.directory)}); ${winner.package} kept`,
@@ -474,7 +486,21 @@ class SkillLinker {
         this.results.push({ skill: candidate.name, action: 'skipped', target: relativePath(this.root, candidate.directory), package: candidate.package });
       }
     }
-    return { winners, warnings };
+    return { winners, warnings, notes };
+  }
+
+  /**
+   * Of two copies of the same package that ship one skill name (two Composer or npm roots below the repository), the
+   * app's own install wins: the copy whose install folder lies closest to the root; at the same depth the higher
+   * version; then the first in path order.
+   */
+  protected isPreferredCopyOverOther(copy: SkillCandidate, otherCopy: SkillCandidate): boolean {
+    const copyDepth = relativePath(this.root, copy.directory).split('/').length;
+    const otherCopyDepth = relativePath(this.root, otherCopy.directory).split('/').length;
+    if (copyDepth !== otherCopyDepth) return copyDepth < otherCopyDepth;
+    const versionComparison = compareVersions(copy.version, otherCopy.version);
+    if (versionComparison !== 0) return versionComparison > 0;
+    return compareBytes(copy.directory, otherCopy.directory) < 0;
   }
 
   protected legacySourcePackage(sourceDir: string): { package: string; version: string | null; skillsDirectory: string } {
@@ -694,6 +720,19 @@ function listDirectoryNames(directory: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** Compares two versions (`3.53.3`, `v0.19.2`); a missing version is the lowest. */
+function compareVersions(first: string | null, second: string | null): number {
+  const partsOf = (version: string | null): number[] =>
+    (version ?? '0').replace(/^v/, '').split(/[.+-]/).map((part) => (/^\d+$/.test(part) ? Number(part) : 0));
+  const firstParts = partsOf(first);
+  const secondParts = partsOf(second);
+  for (let index = 0; index < Math.max(firstParts.length, secondParts.length); index++) {
+    const difference = (firstParts[index] ?? 0) - (secondParts[index] ?? 0);
+    if (difference !== 0) return difference > 0 ? 1 : -1;
+  }
+  return 0;
 }
 
 function compareBytes(first: string, second: string): number {
