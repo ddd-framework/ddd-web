@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.3
 
 ### Fixed
 - `ddd-web link-skills` (and the Composer twin `ddd-link-skills` of `mgamadeus/ddd`) linked a skill from a nested,

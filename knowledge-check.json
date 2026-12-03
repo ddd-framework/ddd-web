@@ -1,0 +1,11 @@
+{
+    "consistencyExceptions": [
+        {"pattern": "IssuesLogService", "reason": "a service of the backend package mgamadeus/ddd that the client errors are sent to"},
+        {"pattern": "FiltersOptions", "reason": "a class of the backend package mgamadeus/ddd (QueryOptions filters) the generated clients mirror"},
+        {"pattern": "UntrustedContentResponseDto", "reason": "a response DTO of the backend package mgamadeus/ddd"},
+        {"pattern": "Parameter::FILES", "reason": "a constant of the backend package mgamadeus/ddd (OpenAPI parameter location of uploads)"},
+        {"pattern": "LegacyStoreBase", "reason": "an export the host's runtimeModule provides for engine 'legacy' (docs/sdk-generator-integration.md)"},
+        {"pattern": "AbortControllersManager", "reason": "an export the host's runtimeModule provides for engine 'legacy'"},
+        {"pattern": "HttpCallOptions", "reason": "a type the host's runtimeModule provides for engine 'legacy'"}
+    ]
+}
